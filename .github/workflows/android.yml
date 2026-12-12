@@ -1,0 +1,46 @@
+name: Android preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run typecheck && npm run lint && npm test
+      - name: Prepare native project
+        run: |
+          npx expo prebuild --platform android --no-install
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+      - name: Assemble standalone ARM64 preview
+        env:
+          NODE_ENV: production
+        run: |
+          cd android
+          # Replace the publicly known template key with a unique, temporary preview key.
+          rm -f app/debug.keystore
+          keytool -genkeypair -keystore app/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=SpendSense Preview'
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -Pandroid.enableMinifyInReleaseBuilds=false --max-workers=2
+          cp app/build/outputs/apk/release/app-release.apk ../SpendSense-arm64.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose ../SpendSense-arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpendSense-arm64
+          path: SpendSense-arm64.apk
+          if-no-files-found: error
