@@ -2,6 +2,13 @@
 
 An Android-first personal finance tracker for recording daily purchases, checking the monthly spending limit and reviewing spending patterns. The ledger lives in SQLite. SpendSense has no login, backend, analytics service or banking integration.
 
+## Android preview downloads
+
+- [SpendSense Next 1.2.0 ARM64 APK](https://github.com/jefinjans/SpendSense/releases/download/v1.2.0-next-preview/SpendSense-Next-1.2.0-arm64.apk) · [Source ZIP and checksums](https://github.com/jefinjans/SpendSense/releases/tag/v1.2.0-next-preview)
+- [Original SpendSense 1.1.0 preview](https://github.com/jefinjans/SpendSense/releases/tag/v1.1.0-preview)
+
+**Next is a separate app** and has not yet had an on-device smoke test. Keep the original installed and follow the CSV migration instructions below; source/APK packages do not include your existing ledger.
+
 ## What’s new
 
 - **Scheduled expenses** can repeat monthly beginning with a payment this month. The next occurrence uses the same day or the last day of a shorter month. When the ledger opens, it catches up on missed months. Editing or deleting a recorded payment changes that entry alone. Stop the schedule in Settings and create a new one to change future payments.
