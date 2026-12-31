@@ -213,8 +213,10 @@ export function Choices({
   items,
   value,
   choose,
+  trailing,
 }: {
   items: string[];
+  trailing?: React.ReactNode;
   value: string;
   choose: (s: string) => void;
 }) {
@@ -242,6 +244,7 @@ export function Choices({
           </T>
         </Pressable>
       ))}
+      {trailing}
     </View>
   );
 }

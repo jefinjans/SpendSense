@@ -1,13 +1,15 @@
+import { missingTransactions, type LedgerTransfer } from "../services/transfer";
+import { expense, income } from "../constants/options";
 import { iso, nextDue } from "../services/finance";
 import { openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
-import type { Entry, Data, Currency, Rule, Goal } from "../types/model";
+import type { Entry, Data, Currency, Rule, Goal, Kind } from "../types/model";
 let connection: Promise<SQLiteDatabase> | undefined;
 async function initialize() {
   const db = await openDatabaseAsync("spendsense.db");
   const version = await db.getFirstAsync<{ user_version: number }>(
     "PRAGMA user_version",
   );
-  if (!version || version.user_version > 2)
+  if (!version || version.user_version > 3)
     throw new Error("Unsupported schema");
   if (version.user_version === 0) {
     await db.withTransactionAsync(async () => {
@@ -31,6 +33,26 @@ async function initialize() {
  CREATE TABLE privacy(id INTEGER PRIMARY KEY CHECK(id=1));
  PRAGMA user_version=2;`),
     );
+  if (version.user_version < 3) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        CREATE TABLE category_lists (
+          kind TEXT PRIMARY KEY CHECK(kind IN ('Income', 'Expense')),
+          names TEXT NOT NULL
+        );
+      `);
+      const legacy = await db.getAllAsync<{ name: string }>(
+        "SELECT name FROM custom ORDER BY name",
+      );
+      if (legacy.length) {
+        await db.runAsync(
+          "INSERT INTO category_lists(kind, names) VALUES('Expense', ?)",
+          JSON.stringify([...expense, ...legacy.map(({ name }) => name)]),
+        );
+      }
+      await db.execAsync("DROP TABLE custom; PRAGMA user_version=3;");
+    });
+  }
   return db;
 }
 function open() {
@@ -77,15 +99,16 @@ export async function read(): Promise<Data> {
   const pref = await db.getFirstAsync<{ currency: Currency; dark: number }>(
     "SELECT * FROM preferences WHERE id=1",
   );
+  const categories = { Income: income, Expense: expense };
+  const lists = await db.getAllAsync<{ kind: Kind; names: string }>(
+    "SELECT kind, names FROM category_lists",
+  );
+  for (const { kind, names } of lists) categories[kind] = JSON.parse(names);
   return {
     rows,
+    categories,
     rules,
     goals: await db.getAllAsync<Goal>("SELECT * FROM goals ORDER BY id"),
-    custom: (
-      await db.getAllAsync<{ name: string }>(
-        "SELECT name FROM custom ORDER BY name",
-      )
-    ).map((r) => r.name),
     locked: !!(await db.getFirstAsync("SELECT id FROM privacy")),
     limits: Object.fromEntries(budgets.map((b) => [b.month, b.amount])),
     currency: pref?.currency ?? "INR",
@@ -147,7 +170,7 @@ export async function reset() {
   const db = await open();
   await db.withTransactionAsync(() =>
     db.execAsync(
-      "DELETE FROM transactions; DELETE FROM budgets; DELETE FROM preferences; DELETE FROM rules; DELETE FROM goals; DELETE FROM custom; DELETE FROM privacy;",
+      "DELETE FROM transactions; DELETE FROM budgets; DELETE FROM preferences; DELETE FROM rules; DELETE FROM goals; DELETE FROM category_lists; DELETE FROM privacy;",
     ),
   );
 }
@@ -172,8 +195,14 @@ export async function goal(g: Goal) {
 export async function forget(table: "goals" | "rules", id: number) {
   await (await open()).runAsync("DELETE FROM " + table + " WHERE id=?", id);
 }
-export async function category(name: string) {
-  await (await open()).runAsync("INSERT INTO custom VALUES(?)", name);
+export async function saveCategories(kind: Kind, names: string[]) {
+  await (
+    await open()
+  ).runAsync(
+    "INSERT OR REPLACE INTO category_lists(kind, names) VALUES(?, ?)",
+    kind,
+    JSON.stringify(names),
+  );
 }
 export async function privacy(enable: boolean) {
   await (
@@ -181,4 +210,65 @@ export async function privacy(enable: boolean) {
   ).execAsync(
     enable ? "INSERT OR IGNORE INTO privacy VALUES(1)" : "DELETE FROM privacy",
   );
+}
+
+export async function importTransactions(transfer: LedgerTransfer) {
+  const db = await open();
+  let imported = 0;
+  await db.withTransactionAsync(async () => {
+    const existing = await db.getAllAsync<Entry>("SELECT * FROM transactions");
+    const pref = await db.getFirstAsync<{ currency: Currency; dark: number }>(
+      "SELECT currency, dark FROM preferences WHERE id=1",
+    );
+    const savedLimits = await db.getFirstAsync("SELECT 1 FROM budgets LIMIT 1");
+    const savedGoals = await db.getFirstAsync("SELECT 1 FROM goals LIMIT 1");
+    const savedRules = await db.getFirstAsync("SELECT 1 FROM rules LIMIT 1");
+    const hasFinancialData =
+      existing.length || savedLimits || savedGoals || savedRules;
+    if (hasFinancialData && transfer.currency !== (pref?.currency ?? "INR")) {
+      throw new Error(
+        "This CSV uses a different currency from your existing ledger.",
+      );
+    }
+
+    const pending = missingTransactions(existing, transfer);
+    const names = { Expense: [...expense], Income: [...income] };
+    for (const list of await db.getAllAsync<{ kind: Kind; names: string }>(
+      "SELECT kind, names FROM category_lists",
+    )) {
+      names[list.kind] = JSON.parse(list.names);
+    }
+    const updated = new Set<Kind>();
+    for (const entry of pending) {
+      await db.runAsync(
+        "INSERT INTO transactions(kind,amount,category,description,date,notes) VALUES(?,?,?,?,?,?)",
+        entry.kind,
+        entry.amount,
+        entry.category,
+        entry.description,
+        entry.date,
+        entry.notes,
+      );
+      if (!names[entry.kind].includes(entry.category)) {
+        names[entry.kind].push(entry.category);
+        updated.add(entry.kind);
+      }
+    }
+    for (const kind of updated) {
+      await db.runAsync(
+        "INSERT OR REPLACE INTO category_lists(kind,names) VALUES(?,?)",
+        kind,
+        JSON.stringify(names[kind]),
+      );
+    }
+    if (!hasFinancialData) {
+      await db.runAsync(
+        "INSERT OR REPLACE INTO preferences(id,currency,dark) VALUES(1,?,?)",
+        transfer.currency,
+        pref?.dark ?? 0,
+      );
+    }
+    imported = pending.length;
+  });
+  return { imported, skipped: transfer.entries.length - imported };
 }

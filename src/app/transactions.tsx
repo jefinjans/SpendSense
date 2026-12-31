@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useStore } from "../hooks/store";
-import { expense, income } from "../constants/options";
 import { filterRows, validDate } from "../services/finance";
 import {
   Page,
@@ -14,7 +13,7 @@ import {
 } from "../components/ui";
 import { View } from "react-native";
 export default function Transactions() {
-  const { rows, edit, colors: c, custom } = useStore();
+  const { rows, edit, colors: c, categories } = useStore();
   const [q, search] = useState(""),
     [kind, type] = useState(""),
     [category, select] = useState(""),
@@ -69,10 +68,10 @@ export default function Transactions() {
               "Any category",
               ...new Set(
                 kind === "Income"
-                  ? income
+                  ? categories.Income
                   : kind === "Expense"
-                    ? [...expense, ...custom]
-                    : [...expense, ...income, ...custom],
+                    ? categories.Expense
+                    : [...categories.Expense, ...categories.Income],
               ),
             ]}
             value={category || "Any category"}

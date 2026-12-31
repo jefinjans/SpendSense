@@ -1,4 +1,4 @@
-# SpendSense · 1.1
+# SpendSense Next · 1.2
 
 An Android-first personal finance tracker for recording daily purchases, checking the monthly spending limit and reviewing spending patterns. The ledger lives in SQLite. SpendSense has no login, backend, analytics service or banking integration.
 
@@ -6,10 +6,21 @@ An Android-first personal finance tracker for recording daily purchases, checkin
 
 - **Scheduled expenses** can repeat monthly beginning with a payment this month. The next occurrence uses the same day or the last day of a shorter month. When the ledger opens, it catches up on missed months. Editing or deleting a recorded payment changes that entry alone. Stop the schedule in Settings and create a new one to change future payments.
 - **Savings goals** are on Home below the recent transactions. Enter a target and update the total saved. This tracks progress independently of income and expenses.
-- **Custom expense categories** added in Settings also appear in entry forms, filters and charts.
+- **Custom income and expense categories** can be added using the + beside the category chips on the transaction form. Reorder saves a separate order for each transaction type. Both lists also appear in transaction filters.
 - **Analytics** compares each month to the previous calendar month. The current month can be incomplete.
-- **Export CSV** includes every entry, including notes. The mobile share sheet lets you choose where to send it. CSV is plain text and does not include goals, schedules, preferences or budgets. CSV import is not available.
+- **Export CSV** includes every entry, including notes. The mobile share sheet lets you choose where to send it. CSV is plain text and does not include goals, schedules, preferences or budgets. CSV import preserves the currency, transactions and categories used by those transactions. Unused custom categories from the old app are not included in its CSV.
 - **Optional mobile app lock** uses the phone's authentication prompt on launch and after backgrounding. It protects the interface. It does not encrypt SQLite. Device support and fallback options depend on the phone. Use test data until you verify unlocking on your device.
+
+## Transfer from SpendSense 1.1
+
+1. Keep the original SpendSense installed. In its Settings, select **Export CSV** and save the file somewhere you can browse on your phone.
+2. Install the signed **SpendSense Next** APK. It uses Android package ID app.spendsense.next so it can coexist with the original.
+3. In SpendSense Next open **Settings → Import SpendSense CSV**. Pick the file and check the transaction count and currency before tapping **Confirm import**.
+4. Compare balances, recent transactions and notes with the original. Keep the original app and the CSV until you are satisfied.
+
+An empty ledger adopts the export currency. Importing into an existing ledger requires matching currencies. Reimporting the same CSV skips matching transactions, while preserving repeated identical rows present in the export. The old export prepends an apostrophe to spreadsheet formulas. A literal leading apostrophe directly before a formula-like value is indistinguishable from that escaping in the old format.
+
+Budgets, savings goals, recurring schedules, lock and display preferences need to be set up again. Imported historical payments do not start recurring schedules. Unused categories require re-creation.
 
 ## Screenshots
 
@@ -75,7 +86,7 @@ The store waits for the SQL write to finish, then reads a new snapshot. React re
 
 ### Database
 
-The spendsense.db file uses PRAGMA user_version. The first launch creates schema version 1 in a transaction and migrates it to version 2. Existing version 1 installations retain their rows during the upgrade. Future migrations should upgrade each earlier version in order, preserving rows. Unsupported newer schemas trigger the storage error screen.
+The spendsense.db file uses PRAGMA user_version. The first launch creates schema version 1 in a transaction and migrates it to version 3. Existing version 1 installations retain their rows during the upgrade. Future migrations should upgrade each earlier version in order, preserving rows. Unsupported newer schemas trigger the storage error screen.
 
 | Table | Columns and keys |
 | --- | --- |
@@ -84,7 +95,7 @@ The spendsense.db file uses PRAGMA user_version. The first launch creates schema
 | preferences | id fixed at 1, currency, dark as 0 or 1 |
 | goals | id, name, target and saved amounts in integer minor units |
 | rules | id, amount, category, description, notes, original day and next due date |
-| custom | user-defined expense category names |
+| category_lists | one ordered category list per transaction type |
 | privacy | a single row when app lock is enabled, no PIN or biometric data |
 
 The schedule update and insertions run in one SQLite transaction so an interrupted operation can roll back together. Calendar dates use local time to avoid shifting a purchase across midnight through UTC conversion. Parameters keep user-entered text separate from SQL. The database has no app-level encryption or recovery service. Use sample data while testing. Clearing storage or uninstalling may permanently erase records.
@@ -99,7 +110,7 @@ npx expo install --check
 npx expo export --platform android
 ~~~
 
-TypeScript, lint and 15 finance and SQLite tests passed during development. The export produces a JavaScript bundle, not an APK. No Android handset, emulator or iOS runtime was used.
+TypeScript, lint and 20 finance and SQLite tests passed during development. The export produces a JavaScript bundle, not an APK. No Android handset, emulator or iOS runtime was used.
 
 The optional Playwright test uses a disposable Chromium profile on localhost. It passed on Expo Web, covering an empty ledger, invalid amount, both transaction types, editing, search, category filtering, deletion, a browser restart, budgets, category shares, month navigation, settings, creating and stopping a schedule, goals, custom categories, downloaded CSV contents and clearing data. Run the Expo server on port 8081 in one terminal. In a second terminal in the project folder run the following commands with Python installed.
 
@@ -124,9 +135,11 @@ Use a fresh test ledger. The original MVP was tested on Android through Expo Go.
 7. Add a category in Settings and a monthly payment with it. Restart twice and check for duplicates. Stop the schedule, then verify that the payment remains.
 8. Save a goal and update it. Verify the ledger is unchanged. Export CSV to a private location. Test canceling and completing the device authentication prompt before relying on app lock.
 
-## Android preview builds
+## Future Android updates
 
-The Android preview workflow builds an ARM64 release-mode APK, verifies its signature and saves a downloadable build artifact. Run it from GitHub Actions. The preview key is temporary and changes between builds. Different keys prevent in-place updates, so keep test data only in preview builds. For ongoing distribution use a private, backed-up release keystore and increase the Android version code for each release.
+Keep the standalone application ID app.spendsense.next, increment the version code and sign each release with the same private PKCS#12 keystore. Store the signing backup privately outside the source tree. The old 1.1 preview signing key does not apply to SpendSense Next.
+
+Build with Expo prebuild and assembleRelease, keeping the source and private signing backup in separate directories. Re-sign the resulting APK with Android build-tools apksigner using the backup's spendsense-next alias. The Android preview workflow creates a test-only app with a distinct application ID. Use the workflow for previews and use your private key for installable updates of SpendSense Next.
 
 ## Roadmap
 

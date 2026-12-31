@@ -1,21 +1,13 @@
 import { useState } from "react";
 import { Switch, View } from "react-native";
 import { useStore } from "../hooks/store";
-import { expense, income } from "../constants/options";
+import CategoryPicker from "./CategoryPicker";
 import { parseAmount, validDate, iso } from "../services/finance";
 import type { Kind } from "../types/model";
 import { row, T, Field, Button, Choices, Sheet } from "./ui";
 import Calendar from "./Calendar";
 export default function Editor() {
-  const {
-    editing: r,
-    edit,
-    colors: c,
-    currency,
-    save,
-    remove,
-    custom,
-  } = useStore();
+  const { editing: r, edit, colors: c, currency, save, remove } = useStore();
   const [kind, type] = useState<Kind>(r?.kind || "Expense");
   const [category, select] = useState(r?.category || "");
   const [amount, setAmount] = useState(r ? (r.amount / 100).toFixed(2) : "");
@@ -78,16 +70,12 @@ export default function Editor() {
         value={amount}
         onChangeText={setAmount}
       />
-      <View style={{ gap: 8 }}>
-        <T bold size={14}>
-          Category
-        </T>
-        <Choices
-          items={kind === "Expense" ? [...expense, ...custom] : income}
-          value={category}
-          choose={select}
-        />
-      </View>
+      <CategoryPicker
+        key={kind}
+        kind={kind}
+        selected={category}
+        onSelect={select}
+      />
       <Field
         title="Description"
         placeholder="What was this for?"

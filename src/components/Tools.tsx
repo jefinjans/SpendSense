@@ -1,30 +1,19 @@
+import ImportLedger from "./ImportLedger";
 import { useState } from "react";
 import { View } from "react-native";
 import { useStore } from "../hooks/store";
-import { expense, income } from "../constants/options";
 import { exportLedger } from "../services/export";
-import { T, Button, Panel, row, Field } from "./ui";
+import { T, Button, Panel, row } from "./ui";
 import { LockSetting } from "./Lock";
 export function Tools() {
-  const {
-    custom,
-    category,
-    colors: c,
-    rules,
-    forget,
-    money,
-    rows,
-    currency,
-  } = useStore();
-  const [name, set] = useState(""),
-    [error, warn] = useState(""),
-    [confirm, ask] = useState(0),
+  const { colors: c, rules, forget, money, rows, currency } = useStore();
+  const [confirm, ask] = useState(0),
     [message, show] = useState("");
   return (
     <>
       <Panel>
         <T bold size={18}>
-          Privacy & export
+          Privacy & transfer
         </T>
         <LockSetting />
         <Button
@@ -45,44 +34,7 @@ export function Tools() {
           {message ||
             "Includes every transaction and note. Keep the exported file private."}
         </T>
-      </Panel>
-      <Panel>
-        <T bold size={18}>
-          Expense categories
-        </T>
-        {!!custom.length && <T color={c.accent}>{custom.join(" · ")}</T>}
-        <Field
-          title="New category"
-          placeholder="e.g. Hostel"
-          value={name}
-          maxLength={30}
-          onChangeText={set}
-        />
-        {!!error && <T color={c.red}>{error}</T>}
-        <Button
-          small
-          text="Add category"
-          action={async () => {
-            const value = name.trim();
-            if (
-              !value ||
-              [
-                ...expense,
-                ...income,
-                ...custom,
-                "Any category",
-                "All",
-                "Income",
-                "Expense",
-              ].some((v) => v.toLowerCase() === value.toLowerCase())
-            )
-              return warn("Choose a unique category name.");
-            if (await category(value)) {
-              set("");
-              warn("");
-            }
-          }}
-        />
+        <ImportLedger />
       </Panel>
       <Panel>
         <T bold size={18}>

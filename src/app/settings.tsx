@@ -40,7 +40,7 @@ export default function Settings() {
       <Tools />
       <Panel>
         <T bold size={18}>
-          SpendSense · 1.1.0
+          SpendSense · 1.2.0
         </T>
         <T color={c.sub}>
           Personal income, expenses and monthly budgets. Records are kept on

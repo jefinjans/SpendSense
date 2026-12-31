@@ -1,5 +1,5 @@
 """Run against Expo Web in an isolated browser profile using synthetic data."""
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from tempfile import TemporaryDirectory
 import os
 
@@ -110,11 +110,38 @@ def run(browser, profile):
     tap('Add')
     shot('form')
     tap('Cancel')
-    tap('Settings')
-    field('New category','Hostel')
-    tap('Add category')
-    see('Hostel')
     tap('Home')
+    tap('Add transaction')
+    field('Amount (INR)', '190')
+    page.get_by_role('button', name='Add expense category').click()
+    field('New category', 'Hostel')
+    tap('Create category')
+    expect(page.get_by_role('button', name='Hostel', exact=True)).to_have_css('background-color', 'rgb(0, 110, 99)')
+    assert page.get_by_label('Amount (INR)', exact=True).input_value() == '190'
+    tap('Reorder')
+    page.get_by_role('button', name='Move Food down', exact=True).click()
+    tap('Save order')
+    assert page.get_by_role('button', name='Transportation', exact=True).bounding_box()['x'] < page.get_by_role('button', name='Food', exact=True).bounding_box()['x']
+    tap('Income')
+    page.get_by_role('button', name='Add income category').click()
+    field('New category', 'salary')
+    tap('Create category')
+    see('That category name is already in use.')
+    field('New category', 'Tutoring')
+    tap('Create category')
+    see('Tutoring')
+    tap('Reorder')
+    page.get_by_role('button', name='Move Salary down', exact=True).click()
+    tap('Save order')
+    tap('Cancel')
+    page.reload()
+    tap('Add transaction')
+    see('Hostel')
+    assert page.get_by_role('button', name='Transportation', exact=True).bounding_box()['x'] < page.get_by_role('button', name='Food', exact=True).bounding_box()['x']
+    tap('Income')
+    see('Tutoring')
+    assert page.get_by_role('button', name='Allowance', exact=True).bounding_box()['x'] < page.get_by_role('button', name='Salary', exact=True).bounding_box()['x']
+    tap('Cancel')
     tap('New goal')
     field('Goal name','Headphones')
     field('Target','2000')
@@ -140,7 +167,8 @@ def run(browser, profile):
     with page.expect_download() as event:
         tap('Export CSV')
     import csv
-    with open(event.value.path(),encoding='utf-8-sig',newline='') as f:
+    exported_path = event.value.path()
+    with open(exported_path,encoding='utf-8-sig',newline='') as f:
         entries=list(csv.DictReader(f))
         assert len(entries)==9
         assert any(e['Description']=='Laundry' and e['Category']=='Hostel' and e['Amount']=='190.00' for e in entries)
@@ -171,6 +199,17 @@ def run(browser, profile):
     page.reload()
     see('No transactions here yet.')
     print('Settings and reset passed')
+    tap('Settings')
+    for expected in ['Imported 9 · Already present 0', 'Imported 0 · Already present 9']:
+        with page.expect_file_chooser() as selected_file:
+            tap('Import SpendSense CSV')
+        selected_file.value.set_files(exported_path)
+        see('9 transactions in INR. Matching rows already present will be skipped.')
+        tap('Confirm import')
+        see(expected)
+    tap('Home')
+    see('₹12,000.00')
+    print('CSV selection, confirmation, import and repeat import passed')
     context.close()
 
 

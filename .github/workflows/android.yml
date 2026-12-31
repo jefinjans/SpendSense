@@ -26,6 +26,7 @@ jobs:
       - run: npm run typecheck && npm run lint && npm test
       - name: Prepare native project
         run: |
+          node -e 'const fs=require("node:fs");const config=require("./app.json");config.expo.name="SpendSense Test";config.expo.android.package="app.spendsense.next.test";config.expo.scheme="spendsense-next-test";fs.writeFileSync("app.json",JSON.stringify(config,null,2));'
           npx expo prebuild --platform android --no-install
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
       - name: Assemble standalone ARM64 preview

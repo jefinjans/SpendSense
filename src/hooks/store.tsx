@@ -1,3 +1,4 @@
+import type { LedgerTransfer } from "../services/transfer";
 import * as ledger from "../database/ledger";
 import { View, Text, Pressable, Alert, Platform } from "react-native";
 import React, {
@@ -10,6 +11,7 @@ import React, {
 import {
   defaults,
   type Goal,
+  type Kind,
   type Entry,
   type Currency,
   type Data,
@@ -84,12 +86,12 @@ function useModel() {
     };
   }, []);
   // Only one change at a time. A committed insert must never be retried on a read failure.
-  async function commit(change: () => Promise<void>) {
+  async function commit(change: () => Promise<void>, closeEditor = true) {
     if (lock.current) return false;
     lock.current = true;
     try {
       await change();
-      edit(undefined);
+      if (closeEditor) edit(undefined);
       await load();
       return true;
     } catch {
@@ -104,7 +106,8 @@ function useModel() {
   const save = (r: Entry, repeat = false) =>
     commit(() => ledger.write(r, repeat));
   const goal = (g: Goal) => commit(() => ledger.goal(g));
-  const category = (s: string) => commit(() => ledger.category(s));
+  const saveCategories = (kind: Kind, names: string[]) =>
+    commit(() => ledger.saveCategories(kind, names), false);
   const forget = (table: "goals" | "rules", id: number) =>
     commit(() => ledger.forget(table, id));
   const privacy = (enable: boolean) => commit(() => ledger.privacy(enable));
@@ -124,6 +127,18 @@ function useModel() {
   const budget = (n: number) => commit(() => ledger.setLimit(month, n));
   const preferences = (code: Currency, darkMode: boolean) =>
     commit(() => ledger.preferences(code, darkMode));
+  async function importTransactions(transfer: LedgerTransfer) {
+    if (lock.current)
+      throw new Error("SpendSense is saving. Try again in a moment.");
+    lock.current = true;
+    try {
+      const result = await ledger.importTransactions(transfer);
+      await load();
+      return result;
+    } finally {
+      lock.current = false;
+    }
+  }
   const reset = () => commit(ledger.reset);
   return {
     ...data,
@@ -133,6 +148,7 @@ function useModel() {
     budget,
     preferences,
     reset,
+    importTransactions,
     colors,
     money,
     month,
@@ -141,7 +157,7 @@ function useModel() {
     edit,
     save,
     goal,
-    category,
+    saveCategories,
     forget,
     privacy,
     remove,

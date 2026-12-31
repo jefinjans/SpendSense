@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "SpendSense",
+    "name": "SpendSense Next",
     "slug": "spendsense",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "ios": {
@@ -14,9 +14,9 @@
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.spendsense.local",
+      "package": "app.spendsense.next",
       "allowBackup": false,
-      "versionCode": 2
+      "versionCode": 3
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -40,6 +40,6 @@
         }
       ]
     ],
-    "scheme": "spendsense"
+    "scheme": "spendsense-next"
   }
 }

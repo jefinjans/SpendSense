@@ -1,4 +1,4 @@
-import type { currencies } from "../constants/options";
+import { currencies, expense, income } from "../constants/options";
 export type Kind = "Income" | "Expense";
 export type Entry = {
   id: number;
@@ -18,7 +18,7 @@ export type Rule = Pick<
 export type Data = {
   rows: Entry[];
   goals: Goal[];
-  custom: string[];
+  categories: Record<Kind, string[]>;
   rules: Rule[];
   locked: boolean;
   limits: Record<string, number>;
@@ -28,7 +28,7 @@ export type Data = {
 export const defaults: Data = {
   rows: [],
   goals: [],
-  custom: [],
+  categories: { Income: income, Expense: expense },
   rules: [],
   locked: false,
   limits: {},
